@@ -1,0 +1,85 @@
+{
+  "manifest_version": 3,
+  "default_locale": "en",
+  "name": "Browser Tailor",
+  "version": "1.0.0",
+  "description": "__MSG_extensionDescription__",
+  "permissions": [
+    "activeTab",
+    "offscreen",
+    "scripting",
+    "sidePanel",
+    "storage",
+    "userScripts"
+  ],
+  "host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "optional_permissions": ["browsingData", "cookies"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*/*",
+        "http://*/*"
+      ],
+      "js": [
+        "i18n.js", "content.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://*/*", "http://*/*"],
+      "js": ["i18n.js", "note-markdown.js", "text-highlights.js"],
+      "css": ["text-highlights.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://*/*", "http://*/*"],
+      "js": ["cookie-preferences.js", "cookie-consent.js"],
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://*/*", "http://*/*", "file:///*.json", "file:///*.xml", "file:///*.yaml", "file:///*.yml"],
+      "js": ["plain-copy.js"],
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://*/*", "http://*/*", "file:///*.json", "file:///*.xml", "file:///*.yaml", "file:///*.yml"],
+      "js": ["i18n.js", "data-formats.js", "json-viewer.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["code-viewer.mjs"],
+      "matches": ["https://*/*", "http://*/*"]
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "__MSG_toolbarTitle__",
+    "default_icon": {
+      "16": "icons/toolbar-dark-16.png",
+      "32": "icons/toolbar-dark-32.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https: http:"
+  },
+  "icons": {
+    "16": "icons/onlinecores-16.png",
+    "32": "icons/onlinecores-32.png",
+    "48": "icons/onlinecores-48.png",
+    "128": "icons/onlinecores-128.png"
+  }
+}

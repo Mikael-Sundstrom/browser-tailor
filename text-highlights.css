@@ -1,0 +1,25 @@
+::highlight(onlinecores-text) {
+  background-color: #ffe36b;
+}
+::highlight(onlinecores-text-green) {
+  background-color: #9de3b4;
+}
+::highlight(onlinecores-text-blue) {
+  background-color: #a7d9ff;
+}
+::highlight(onlinecores-text-pink) {
+  background-color: #ffb7d7;
+}
+::highlight(onlinecores-text-purple) {
+  background-color: #d8c2ff;
+}
+::highlight(onlinecores-notes) {
+  text-decoration: underline dotted #51435e;
+}
+::highlight(onlinecores-text),
+::highlight(onlinecores-text-green),
+::highlight(onlinecores-text-blue),
+::highlight(onlinecores-text-pink),
+::highlight(onlinecores-text-purple) {
+  color: #1b1b1b;
+}

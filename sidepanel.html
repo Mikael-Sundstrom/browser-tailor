@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="sv" data-localizing>
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Browser Tailor</title>
+  <style>
+    html[data-localizing] body { visibility: hidden; }
+    :root {
+      color-scheme: light dark;
+      background: var(--colorNeutralBackground1, light-dark(#fff, #292929));
+      color: var(--colorNeutralForeground1, CanvasText);
+      font: var(--fontSizeBase300, 14px)/var(--lineHeightBase300, 20px) var(--fontFamilyBase, "Segoe UI"), sans-serif;
+    }
+    body { margin: 0; font: inherit; }
+    main { min-height: 100vh; display: flex; flex-direction: column; overflow-x: clip; }
+    header { padding: 12px 15px;
+      border-bottom: 1px solid var(--colorNeutralStroke2, GrayText); }
+    #site-header {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px;
+    }
+    .header-tools { grid-column: 2; display: flex; gap: 4px; }
+    .header-tools fluent-button { width: 28px; height: 28px; min-width: 0; padding: 0; }
+    .metadata-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+    .metadata-actions[hidden], .metadata-actions fluent-button[hidden] { display: none; }
+    .metadata-actions fluent-button { min-width: 0; min-height: 32px; color: var(--colorNeutralForeground2, CanvasText); }
+    #clear-data-actions fluent-button { padding-inline: 4px; }
+    #clear-data-actions .clear-label { display: inline-flex; align-items: center; gap: 5px; }
+    #clear-data-actions .cookie-button-name { display: none; }
+    #clear-data-actions:not(:has(> fluent-button:not(#clear-cookies, [hidden]))) .cookie-button-name { display: inline; }
+    #clear-data-actions .clear-preview { display: none; }
+    #clear-data-actions fluent-button:not([disabled]):is(:hover, :focus-visible) .clear-preview {
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    #clear-data-actions fluent-button:not([disabled]):is(:hover, :focus-visible) .clear-label { display: none; }
+    #clear-data-actions :is(.clear-label, .clear-preview) .icon { flex: none; width: 14px; height: 14px; }
+    #clear-data-actions .clear-label .detail-count { font-size: inherit; }
+    #feedback-banner {
+      position: fixed; inset-inline: 12px; bottom: 12px; z-index: 1;
+      margin: 0; pointer-events: none;
+    }
+    #feedback-banner:not(:empty) {
+      padding: 8px 12px; border-radius: var(--borderRadiusMedium, 4px);
+      background: light-dark(#166534, #14532d); color: #fff;
+      box-shadow: var(--shadow8, 0 2px 8px #0003);
+    }
+    #feedback-banner[data-tone="info"]:not(:empty) { background: light-dark(#174c83, #123e66); }
+    #feedback-banner[data-tone="warning"]:not(:empty) { background: light-dark(#fff0b5, #694900); color: light-dark(#392800, #fff5cf); }
+    p { overflow-wrap: anywhere; }
+    .site-detail {
+      display: grid; grid-template-columns: 17px minmax(0, 1fr) auto; align-items: center;
+      gap: 16px; min-height: 36px; padding: 6px 12px;
+      background: transparent; color: inherit; border: 1px solid transparent;
+      border-radius: var(--borderRadiusMedium, 4px); font: inherit; text-align: start; cursor: pointer;
+    }
+    .site-detail .icon { width: 17px; height: 17px; }
+    .detail-count { color: var(--colorNeutralForeground2, CanvasText); font-variant-numeric: tabular-nums; font-size: 12px; }
+    .site-detail:hover:not(:disabled) { background: var(--colorSubtleBackgroundHover, ButtonFace); }
+    .site-detail:focus-visible { outline: 2px solid var(--colorStrokeFocus2, Highlight); outline-offset: -2px; }
+    .site-detail:disabled, .site-detail:disabled .detail-count { color: var(--colorNeutralForegroundDisabled, GrayText); cursor: default; }
+    #connection[data-encrypted="true"] .icon { color: light-dark(#147447, #7ad7a4); }
+    #connection[data-encrypted="false"] .icon { color: light-dark(#ad2634, #ff929a); }
+    .actions { display: grid; gap: 2px; padding: 8px 7px; }
+    main:has(.customization-view:not([hidden])) { height: 100dvh; min-height: 0; }
+    main:has(.customization-view:not([hidden])) #rules-view { min-height: 0; }
+    .customization-view:not([hidden]) {
+      flex: 1; min-height: 0; display: flex; flex-direction: column;
+      gap: 8px; padding: 12px 15px 16px; overflow-y: auto;
+    }
+    .code-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
+    }
+    .code-toolbar h2 { margin: 0; font-size: 18px; }
+    .code-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+    #rules-view .code-actions fluent-button { min-height: 28px; margin: 0; }
+    .customization-host, .custom-js-help { margin: 0; color: var(--colorNeutralForeground2, CanvasText); }
+    .customization-view > textarea {
+      flex: 1; box-sizing: border-box; width: 100%; min-height: 90px; resize: none; padding: 8px;
+      background: var(--colorNeutralBackground1, Field); color: var(--colorNeutralForeground1, FieldText);
+      border: 1px solid var(--colorNeutralStroke1, GrayText); border-radius: var(--borderRadiusMedium, 4px);
+      font: 12px/1.5 Consolas, monospace; tab-size: 2;
+    }
+    .customization-view > textarea:focus { outline: none; }
+    .customization-view > textarea:disabled { opacity: .65; }
+    .monaco-host {
+      flex: 1; min-height: 90px; min-width: 0; overflow: hidden;
+      border: 1px solid var(--colorNeutralStroke1, GrayText); border-radius: var(--borderRadiusMedium, 4px);
+    }
+    .monaco-host .monaco-editor .native-edit-context:focus { outline: none; }
+
+    #settings-accordion fluent-accordion-item {
+      max-width: none; border-top: 1px solid var(--colorNeutralStroke2, GrayText);
+    }
+    #settings-accordion fluent-accordion-item::part(heading) { padding-inline: 15px; }
+    #settings-accordion fluent-accordion-item::part(button) { font-weight: var(--fontWeightSemibold, 600); }
+    #settings-accordion fluent-accordion-item::part(content) {
+      display: grid; grid-template-rows: 0fr; margin: 0;
+      transition: grid-template-rows 170ms ease;
+    }
+    #settings-accordion fluent-accordion-item[expanded]::part(content) { grid-template-rows: 1fr; }
+    .accordion-content { min-height: 0; overflow: hidden; }
+    .accordion-body { padding: 0 15px 10px; }
+    :is(#page-tools-settings, #code-settings) .accordion-body { padding-inline: 7px; }
+    @media (prefers-reduced-motion: reduce) {
+      #settings-accordion fluent-accordion-item::part(content) { transition: none; }
+    }
+    .quick-tools {
+      position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--quick-tool-size);
+      --quick-tool-size: 52px; gap: 8px; padding: 12px 15px;
+    }
+    .quick-tools fluent-button {
+      min-width: 0; min-height: var(--quick-tool-size); padding-inline: 8px; font-weight: var(--fontWeightSemibold, 600);
+    }
+    .tool-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+    .quick-tools :is(.tool-pair > fluent-button, #undo-latest):not([disabled], [aria-pressed="true"]):hover {
+      background-color: var(--quick-tool-hover, color-mix(in srgb, currentColor 7%, transparent));
+    }
+    .tool-pair fluent-button:focus-visible { z-index: 1; }
+    .tool-pair .main-action {
+      justify-content: start; text-align: start; padding-inline: 12px;
+    }
+    .tool-pair .tool-list {
+      min-width: var(--quick-tool-size); justify-content: center;
+    }
+    .tool-pair > fluent-button:not([disabled]) {
+      --quick-tool-hover: color-mix(in srgb, currentColor 13%, transparent);
+      background-color: color-mix(in srgb, currentColor 8%, transparent);
+      box-shadow: var(--shadow4, 0 2px 4px #0003);
+    }
+    .tool-list-content { display: inline-flex; align-items: center; gap: 5px; }
+    .tool-list .count-list-icon { flex: none; width: 13px; height: 13px; opacity: .85; }
+    .tool-list[disabled] .count-list-icon { display: none; }
+    @media (forced-colors: active) {
+      .tool-pair > fluent-button:not([disabled]) { border-color: ButtonText; }
+    }
+    main .quick-tools fluent-button .icon[slot="start"] { margin-inline-end: 8px; }
+    .page-tool-actions { padding: 0; }
+    .pause-setting { padding: 0 12px 4px; }
+    .pause-setting fluent-switch { flex: none; }
+    .site-overview-heading { display: inline-flex; align-items: center; gap: 8px; }
+    .site-paused-badge {
+      padding: 0 6px; border-radius: var(--borderRadiusMedium, 4px);
+      color: light-dark(#724700, #ffe5a3); background: light-dark(#fff1cc, #4e390e);
+      font-size: var(--fontSizeBase200, 12px);
+    }
+    .code-group-label {
+      margin: 4px 8px 0; color: var(--colorNeutralForeground2, CanvasText);
+      font: inherit; font-size: var(--fontSizeBase200, 12px); font-weight: var(--fontWeightSemibold, 600);
+    }
+    .code-group-label:not(:first-child) { margin-top: 8px; }
+    .settings-group + .settings-group {
+      margin-top: 10px; padding-top: 10px;
+      border-top: 1px solid color-mix(in srgb, var(--colorNeutralStroke2, GrayText) 72%, transparent);
+    }
+    .settings-preferences .setting { box-sizing: border-box; min-height: 40px; padding-block: 4px; }
+    .settings-preferences fluent-switch { flex: none; }
+    .settings-color { position: relative; flex: none; }
+    .settings-color summary, .settings-swatch {
+      display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+      border: 0; border-radius: var(--borderRadiusMedium, 4px);
+      background: transparent; color: inherit; cursor: pointer;
+    }
+    .settings-color summary { list-style: none; }
+    .settings-color summary::-webkit-details-marker { display: none; }
+    .settings-color summary::before, .settings-swatch::before {
+      content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--swatch, #ffe36b);
+    }
+    :is(.settings-color summary, .settings-swatch):hover,
+    .settings-color[open] summary { background: var(--colorSubtleBackgroundHover, ButtonFace); }
+    :is(.settings-color summary, .settings-swatch):focus-visible {
+      outline: 2px solid var(--colorStrokeFocus2, Highlight);
+    }
+    .settings-swatch[aria-pressed="true"]::before { outline: 1px solid currentColor; outline-offset: 2px; }
+    .settings-color-options {
+      position: absolute; z-index: 2; inset-inline-end: 0; inset-block-start: 100%;
+      display: flex; margin: 3px 0 0; padding: 3px;
+      border: 1px solid var(--colorNeutralStroke2, GrayText); border-radius: var(--borderRadiusMedium, 4px);
+      background: var(--colorNeutralBackground1, Canvas); box-shadow: var(--shadow8, 0 2px 8px #0003);
+    }
+    .settings-group h3 {
+      margin: 0 0 4px; font: inherit; font-size: 15px; font-weight: var(--fontWeightSemibold, 600);
+      color: var(--colorNeutralForeground1, CanvasText);
+    }
+    .backup-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .backup-buttons fluent-button { min-width: 0; padding-inline: 4px; }
+    .backup-actions .confirmation-actions { margin-top: 6px; }
+    #import-confirmation { margin-top: 8px; }
+    #import-description { margin: 0; color: var(--colorNeutralForeground2, CanvasText); }
+    .reset-actions { padding: 0; }
+    #reset-all, #confirm-reset-all {
+      color: var(--colorPaletteRedForeground1, light-dark(#a4262c, #ff99a4));
+    }
+    #confirm-reset-all:hover:not([disabled]) {
+      background-color: var(--colorPaletteRedBackground1, light-dark(#fde7e9, #442228));
+    }
+    #reset-all-description { margin: 2px 8px 8px; }
+    #reset-confirmation { margin: 2px 8px 4px; }
+    #reset-description { margin: 4px 0 8px; }
+    .confirmation-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .actions fluent-button { justify-content: start; min-height: 36px; text-align: start; }
+    .page-tool-actions .main-action { min-width: 0; min-height: 36px; }
+    .main-action span { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+    .quick-tools #undo-latest {
+      box-sizing: border-box; width: 100%; height: var(--quick-tool-size);
+      grid-area: 1 / 2 / span 2; max-width: none; min-width: 0; align-self: center; padding: 0;
+    }
+    main .icon {
+      fill: none; stroke: currentColor;
+      stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+    }
+    main fluent-button .icon { width: 17px; height: 17px; }
+    main fluent-button .icon[slot="start"] { flex: none; margin-inline-end: 16px; }
+    .setting { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+    .toggle { justify-content: space-between; }
+    .setting select {
+      min-width: 0; max-width: 55%; padding: 4px 6px; font: inherit;
+      border: 1px solid var(--colorNeutralStroke1, GrayText); border-radius: var(--borderRadiusMedium, 4px);
+      background: var(--colorNeutralBackground1, Canvas); color: var(--colorNeutralForeground1, CanvasText);
+    }
+    #cookie-modes {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 6px;
+    }
+    #cookie-modes fluent-button { min-width: 0; min-height: 34px; padding-inline: 4px; }
+    :is(#pick, #highlight-selection, #pick-color, #cookie-modes fluent-button)[aria-pressed="true"]:not([disabled]) {
+      background: var(--colorBrandBackground2, Highlight);
+      color: var(--colorBrandForeground2, HighlightText);
+    }
+    :is(#pick, #highlight-selection, #pick-color, #cookie-modes fluent-button)[aria-pressed="true"]:not([disabled]):hover {
+      background: var(--colorBrandBackground2Hover, Highlight);
+    }
+    #cookie-modes fluent-button:focus-visible { z-index: 1; }
+    #cookie-modes span { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+    #rules-view:not([hidden]) { flex: 1; display: flex; flex-direction: column; }
+    #rules-view fluent-button { align-self: flex-start; margin: 8px 7px 0; }
+    .rules-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px; padding: 8px 7px 0; }
+    #rules-view .rules-nav fluent-button { margin: 0; }
+    #rules-view .rules-nav .icon[slot="start"] { margin-inline-end: 8px; }
+    #rules-frame {
+      flex: 1; min-height: 240px; width: 100%; border: 0;
+      background: var(--colorNeutralBackground1, light-dark(#fff, #292929));
+    }
+    #rules-frame[aria-busy="true"] { visibility: hidden; }
+    #metadata-detail, #color-history-view, #image-gallery { padding: 12px 15px 16px; }
+    .image-gallery-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    #image-gallery h2 { margin: 0; font-size: 18px; }
+    #image-gallery .image-gallery-toolbar fluent-button { margin: 0; }
+    #image-filters:not([hidden]) { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+    #image-filters button {
+      padding: 4px 8px; border: 1px solid var(--colorNeutralStroke1, GrayText);
+      border-radius: var(--borderRadiusMedium, 4px); background: transparent; color: inherit;
+      font: inherit; cursor: pointer;
+    }
+    #image-filters button:hover { background: var(--colorNeutralBackground2Hover, ButtonFace); }
+    #image-filters button[aria-pressed="true"] {
+      background: var(--colorBrandBackground2, Highlight); color: var(--colorBrandForeground2, HighlightText);
+    }
+    #image-filters button:focus-visible { outline: 2px solid var(--colorStrokeFocus2, Highlight); }
+    #image-gallery-status { margin: 0 0 12px; color: var(--colorNeutralForeground2, CanvasText); }
+    #image-gallery-list {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(min(120px, 100%), 1fr));
+      gap: 8px; list-style: none; padding: 0; margin: 0;
+    }
+    #image-gallery-list a, .inline-svg-card {
+      display: flex; flex-direction: column; gap: 4px; padding: 6px; color: inherit;
+      text-decoration: none; border: 1px solid var(--colorNeutralStroke2, GrayText);
+      border-radius: var(--borderRadiusMedium, 4px);
+    }
+    .inline-svg-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+    .inline-svg-card button {
+      flex: 1 0 auto;
+      padding: 4px 6px; border: 1px solid var(--colorNeutralStroke1, GrayText);
+      border-radius: var(--borderRadiusMedium, 4px); background: transparent; color: inherit;
+      font: inherit; cursor: pointer;
+    }
+    .inline-svg-card button:disabled { opacity: .65; cursor: default; }
+    .inline-svg-card button:not(:disabled):hover { background: var(--colorNeutralBackground2Hover, ButtonFace); }
+    .inline-svg-card button:focus-visible { outline: 2px solid var(--colorStrokeFocus2, Highlight); }
+    #image-gallery-list a:hover { background: var(--colorNeutralBackground2Hover, ButtonFace); }
+    #image-gallery-list a:focus-visible { outline: 2px solid var(--colorStrokeFocus2, Highlight); }
+    .image-preview {
+      display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; aspect-ratio: 4 / 3; overflow: hidden; text-align: center;
+      background: var(--colorNeutralBackground2, Canvas); color: var(--colorNeutralForeground2, CanvasText);
+    }
+    .image-preview img { width: 100%; height: 100%; object-fit: contain; }
+    .image-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #image-gallery-list small { color: var(--colorNeutralForeground2, CanvasText); overflow-wrap: anywhere; }
+    .color-history-toolbar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 8px; margin-bottom: 12px;
+    }
+    #color-history-view h2 { margin: 0; font-size: 18px; }
+    #color-history-view #pick-color { align-self: center; margin: 0; }
+    #color-history-view h3 { margin: 0 0 4px; font-size: 14px; }
+    #pinned-color-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--colorNeutralStroke2, GrayText); }
+    .color-list { list-style: none; padding: 0; margin: 0; }
+    .color-list li { display: flex; align-items: stretch; gap: 4px; }
+    .color-list button {
+      display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px;
+      border: 0; border-radius: var(--borderRadiusMedium, 4px); background: transparent;
+      color: inherit; cursor: pointer; text-align: start;
+    }
+    .color-list .color-pin { width: 36px; flex: none; justify-content: center; }
+    .color-list .color-pin .icon { width: 16px; height: 16px; }
+    .color-list .color-pin[aria-pressed="true"] .icon { fill: currentColor; }
+    .color-list button:hover { background: var(--colorNeutralBackground2Hover, ButtonFace); }
+    .color-list button:focus-visible { outline: 2px solid var(--colorStrokeFocus2, Highlight); }
+    .color-swatch {
+      width: 22px; height: 22px; border-radius: var(--borderRadiusMedium, 4px);
+      border: 1px solid var(--colorNeutralStroke1, GrayText);
+    }
+    .color-list .copy-color-icon { width: 16px; height: 16px; margin-inline-start: auto; }
+    #detail-heading { margin: 0 0 10px; font-size: 18px; }
+    #detail-list { list-style: none; margin: 0; padding: 0; }
+    #detail-list li { border-top: 1px solid var(--colorNeutralStroke2, GrayText);
+      padding: 8px 0; overflow-wrap: anywhere; }
+    #detail-list li span, #detail-list li small { display: block; }
+    #detail-list li small { color: var(--colorNeutralForeground2, CanvasText); }
+    #detail-list a { display: block; color: var(--colorBrandForegroundLink, LinkText); }
+    #detail-list a:focus-visible { outline: 2px solid var(--colorStrokeFocus2, Highlight); outline-offset: 2px; }
+    .cookie-details summary {
+      cursor: pointer; padding: 4px 8px; border-radius: var(--borderRadiusMedium, 4px);
+    }
+    .cookie-details summary:hover { background-color: var(--colorSubtleBackgroundHover, ButtonFace); }
+    #detail-list .cookie-details summary span { display: inline; }
+    .cookie-details summary small { padding-inline-start: 18px; }
+    .cookie-details dl {
+      display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr);
+      gap: 6px 12px; margin: 8px 0 4px; padding: 0 8px;
+    }
+    .cookie-details dt { color: var(--colorNeutralForeground2, CanvasText); }
+    .cookie-details dd { margin: 0; white-space: pre-wrap; }
+    .cookie-details .cookie-value { font-family: Consolas, monospace; }
+    .cookie-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-inline: 8px; margin-top: 8px; }
+    #rules-view .cookie-actions fluent-button { margin: 0; }
+    #rules-view .cookie-actions fluent-button[hidden] { display: none; }
+    #connection-info { margin-top: 12px; color: var(--colorNeutralForeground2, CanvasText); }
+    #connection-info p { margin-block: 8px; }
+    #connection-http-details summary { cursor: pointer; }
+    #connection-http-details ul { padding-inline-start: 20px; overflow-wrap: anywhere; }
+    #cookie-scope { margin: 0 0 8px; color: var(--colorNeutralForeground2, CanvasText); }
+    #detail-status { margin: 0; }
+    #detail-status:empty { display: none; }
+  </style>
+  <script src="fluent-ui.js" defer></script>
+  <script src="cookie-preferences.js" defer></script>
+  <script src="i18n.js" defer></script>
+  <script type="module" src="sidepanel.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="eye-off" viewBox="0 0 24 24">
+      <path d="M3 3l18 18M10.7 10.7a2 2 0 0 0 2.6 2.6M6.3 6.3A14 14 0 0 0 2 12s3.6 6 10 6c1.5 0 3-.4 4.2-1m3-2.1A15 15 0 0 0 22 12s-3.6-6-10-6c-.8 0-1.5.1-2.3.3"/>
+    </symbol>
+    <symbol id="image-gallery-icon" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="16" rx="2"/>
+      <circle cx="8" cy="9" r="1.5"/><path d="m3 16 4-4 4 4 5-6 5 5"/>
+    </symbol>
+    <symbol id="eyedropper-icon" viewBox="0 0 24 24">
+      <path d="m13 7 3.6-3.6a2.8 2.8 0 0 1 4 4L17 11M12 6l6 6M13.5 8.5 5 17v2l-1 1h3l1-1h2l7.5-7.5"/>
+    </symbol>
+    <symbol id="color-pin-icon" viewBox="0 0 24 24">
+      <path d="m15 3 6 6-2 1-4 4-.5 3-2 1-6.5-6.5 1-2 3-.5 4-4Z"/>
+      <path d="m9 15-6 6"/>
+    </symbol>
+    <symbol id="copy-color-icon" viewBox="0 0 24 24">
+      <rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>
+    </symbol>
+    <symbol id="css-icon" viewBox="0 0 24 24">
+      <path d="M2.75 2h18.5l-1.7 17.6L12 22l-7.55-2.4Z"/>
+      <path d="M7.25 6.5h9.5l-8.9 4.5h8.6l-.5 5L12 17.2l-3.95-1.2-.2-1.8"/>
+    </symbol>
+    <symbol id="js-icon" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="18" height="18" rx="3"/>
+      <path d="M10.5 9v5.5a1.75 1.75 0 0 1-3.5 0m10-5.5h-1.5a1.5 1.5 0 0 0 0 3h.5a1.5 1.5 0 0 1 0 3h-2"/>
+    </symbol>
+    <symbol id="undo-icon" viewBox="0 0 24 24">
+      <path d="m9 5-5 5 5 5M4 10h11a5 5 0 0 1 0 10h-2"/>
+    </symbol>
+    <symbol id="trash-icon" viewBox="0 0 24 24">
+      <path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"/>
+    </symbol>
+    <symbol id="reset-icon" viewBox="0 0 24 24">
+      <path d="M20 11a8 8 0 1 0-1.6 5M20 5v6h-6"/>
+    </symbol>
+    <symbol id="list-icon" viewBox="0 0 24 24">
+      <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>
+    </symbol>
+    <symbol id="back-icon" viewBox="0 0 24 24">
+      <path d="m10 5-7 7 7 7M3 12h17"/>
+    </symbol>
+    <symbol id="highlight-icon" viewBox="0 0 24 24">
+      <path d="m9 15 7-10a2 2 0 0 1 2.8-.4l1.6 1.1a2 2 0 0 1 .4 2.8l-7 10m-4.8-3.5 4.8 3.5-3.2 1.4-3.9-.5.9-2.9L9 15ZM3 21h6"/>
+    </symbol>
+    <symbol id="lock-icon" viewBox="0 0 24 24">
+      <rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>
+    </symbol>
+    <symbol id="unlock-icon" viewBox="0 0 24 24">
+      <rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2m-3.5 9v3"/>
+    </symbol>
+    <symbol id="storage-icon" viewBox="0 0 24 24">
+      <ellipse cx="12" cy="6" rx="8" ry="3"/>
+      <path d="M4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0"/>
+    </symbol>
+    <symbol id="cache-icon" viewBox="0 0 24 24">
+      <path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/>
+    </symbol>
+    <symbol id="cookie-icon" viewBox="0 0 24 24">
+      <path d="M20.5 13.5A9 9 0 1 1 10.5 3a4 4 0 0 0 4.7 4.8 4 4 0 0 0 5.3 5.7Z"/>
+      <path d="M8 9h.01M8.5 15.5h.01M13.5 14h.01M13 18.5h.01"/>
+    </symbol>
+    <symbol id="external-icon" viewBox="0 0 24 24">
+      <path d="M13 4h7v7m0-7-9 9m8 0v6H5V5h6"/>
+    </symbol>
+  </svg>
+  <main>
+    <div id="site-tools">
+      <header id="site-header">
+        <div id="header-data" hidden>
+          <div class="metadata-actions" id="clear-data-actions">
+            <fluent-button id="clear-cookies" appearance="subtle" size="small" type="button" aria-controls="data-clear-confirmation"
+              aria-label="Töm webbplatsens kakor" title="Töm webbplatsens kakor" disabled>
+              <span class="clear-label" aria-hidden="true">
+                <svg class="icon"><use href="#cookie-icon"/></svg>
+                <span class="detail-count">–</span>
+                <span class="cookie-button-name">kakor</span>
+              </span>
+              <span class="clear-preview" aria-hidden="true">
+                <svg class="icon"><use href="#trash-icon"/></svg>Rensa
+              </span>
+            </fluent-button>
+            <fluent-button id="clear-storage" appearance="subtle" size="small" type="button" aria-controls="data-clear-confirmation" hidden
+              aria-label="Töm localStorage och sessionStorage" title="Töm localStorage och sessionStorage" disabled>
+              <span class="clear-label" aria-hidden="true">
+                <svg class="icon"><use href="#storage-icon"/></svg>
+                <span class="detail-count">–</span>
+              </span>
+              <span class="clear-preview" aria-hidden="true">
+                <svg class="icon"><use href="#trash-icon"/></svg>Rensa
+              </span>
+            </fluent-button>
+            <fluent-button id="clear-cache" appearance="subtle" size="small" type="button" aria-controls="data-clear-confirmation" hidden
+              aria-label="Töm webbplatsens filcache" title="Töm webbplatsens filcache" disabled>
+              <span class="clear-label"><svg class="icon" aria-hidden="true"><use href="#cache-icon"/></svg>Cache</span>
+              <span class="clear-preview" aria-hidden="true">
+                <svg class="icon"><use href="#trash-icon"/></svg>Rensa
+              </span>
+            </fluent-button>
+          </div>
+          <div class="metadata-actions" id="data-clear-confirmation" role="group" aria-label="Rensa webbplatsens kakor" hidden>
+            <fluent-button id="cancel-data-clear" appearance="outline" size="small" type="button">Avbryt</fluent-button>
+            <fluent-button id="confirm-data-clear" appearance="primary" size="small" type="button" aria-label="Bekräfta rensning av kakor"
+              title="Delade domänkakor kan också rensas och du kan bli utloggad.">Bekräfta</fluent-button>
+          </div>
+        </div>
+        <div class="header-tools" role="group" aria-label="Bilder och färger">
+          <fluent-button id="open-image-gallery" appearance="subtle" size="small" type="button" aria-controls="image-gallery"
+            aria-label="Visa sidans bilder" title="Visa sidans bilder" disabled>
+            <svg class="icon" aria-hidden="true"><use href="#image-gallery-icon"/></svg>
+          </fluent-button>
+          <fluent-button id="open-color-history" appearance="subtle" size="small" type="button" aria-controls="color-history-view"
+            aria-label="Öppna färghistorik" title="Öppna färghistorik">
+            <svg class="icon" aria-hidden="true"><use href="#eyedropper-icon"/></svg>
+          </fluent-button>
+        </div>
+      </header>
+      <div class="quick-tools" role="group" aria-label="Snabbverktyg">
+        <div class="tool-pair">
+          <fluent-button id="pick" class="main-action" appearance="subtle" type="button" aria-pressed="false" disabled>
+            <svg slot="start" class="icon" aria-hidden="true"><use href="#eye-off"/></svg>
+            <span>Dölj element</span>
+          </fluent-button>
+          <fluent-button id="hidden-count" class="tool-list" appearance="subtle" type="button" aria-controls="rules-view"
+            aria-label="Visa dolda element" title="Visa dolda element" disabled>
+            <span class="tool-list-content" aria-hidden="true">
+              <span class="detail-count">–</span>
+              <svg class="icon count-list-icon"><use href="#list-icon"/></svg>
+            </span>
+          </fluent-button>
+        </div>
+        <div class="tool-pair">
+          <fluent-button id="highlight-selection" class="main-action" appearance="subtle" type="button" aria-pressed="false" disabled>
+            <svg slot="start" class="icon" aria-hidden="true"><use href="#highlight-icon"/></svg>
+            <span>Markera text</span>
+          </fluent-button>
+          <fluent-button id="highlight-count" class="tool-list" appearance="subtle" type="button" aria-controls="rules-view"
+            aria-label="Visa markeringar" title="Visa markeringar" disabled>
+            <span class="tool-list-content" aria-hidden="true">
+              <span class="detail-count">–</span>
+              <svg class="icon count-list-icon"><use href="#list-icon"/></svg>
+            </span>
+          </fluent-button>
+        </div>
+        <fluent-button id="undo-latest" appearance="subtle" type="button"
+          aria-label="Ångra senaste" title="Ångra senaste" disabled><svg class="icon" aria-hidden="true"><use href="#undo-icon"/></svg></fluent-button>
+      </div>
+      <fluent-accordion id="settings-accordion" expand-mode="multi">
+        <fluent-accordion-item id="page-tools-settings" headinglevel="2">
+          <span slot="heading" class="site-overview-heading">Sidöversikt<span class="site-paused-badge" id="site-paused-badge" hidden>Pausad</span></span>
+          <div class="accordion-content" inert>
+            <div class="accordion-body">
+              <div class="actions page-tool-actions">
+                <div class="setting toggle pause-setting">
+                  <label for="pause-site">Pausa på den här webbplatsen</label>
+                  <fluent-switch id="pause-site" disabled></fluent-switch>
+                </div>
+                <button class="site-detail" id="connection" type="button" disabled>
+                  <svg class="icon" aria-hidden="true"><use href="#lock-icon"/></svg><span>Anslutning</span>
+                  <span class="detail-count" aria-hidden="true">–</span>
+                </button>
+                <button class="site-detail" id="external-count" type="button" disabled>
+                  <svg class="icon" aria-hidden="true"><use href="#external-icon"/></svg><span>Externa resurser</span>
+                  <span class="detail-count" aria-hidden="true">–</span>
+                </button>
+                <button class="site-detail" id="cookie-count" type="button" disabled>
+                  <svg class="icon" aria-hidden="true"><use href="#cookie-icon"/></svg><span>Sparade kakor</span>
+                  <span class="detail-count" aria-hidden="true">–</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </fluent-accordion-item>
+        <fluent-accordion-item id="code-settings" headinglevel="2">
+          <span slot="heading">Kod</span>
+          <div class="accordion-content" inert>
+            <div class="accordion-body">
+              <div class="actions page-tool-actions">
+                <h3 class="code-group-label">Aktuell domän</h3>
+                <fluent-button id="open-custom-css" class="main-action" appearance="subtle" type="button" aria-controls="custom-css-view" disabled>
+                  <svg slot="start" class="icon" aria-hidden="true"><use href="#css-icon"/></svg>
+                  <span>Anpassa CSS</span>
+                </fluent-button>
+                <fluent-button id="open-custom-js" class="main-action" appearance="subtle" type="button" aria-controls="custom-js-view" disabled>
+                  <svg slot="start" class="icon" aria-hidden="true"><use href="#js-icon"/></svg>
+                  <span>Anpassa JavaScript</span>
+                </fluent-button>
+                <h3 class="code-group-label">Alla webbplatser</h3>
+                <fluent-button id="open-global-css" class="main-action" appearance="subtle" type="button" aria-controls="global-css-view" disabled>
+                  <svg slot="start" class="icon" aria-hidden="true"><use href="#css-icon"/></svg>
+                  <span>Global CSS</span>
+                </fluent-button>
+                <fluent-button id="open-global-js" class="main-action" appearance="subtle" type="button" aria-controls="global-js-view" disabled>
+                  <svg slot="start" class="icon" aria-hidden="true"><use href="#js-icon"/></svg>
+                  <span>Global JavaScript</span>
+                </fluent-button>
+              </div>
+            </div>
+          </div>
+        </fluent-accordion-item>
+        <fluent-accordion-item id="cookie-settings" headinglevel="2">
+          <span slot="heading">Kakor</span>
+          <div class="accordion-content" inert>
+            <div class="accordion-body">
+              <div class="setting toggle"><label for="auto-accept-cookies">Automatiskt kakval</label><fluent-switch id="auto-accept-cookies" disabled></fluent-switch></div>
+              <div id="cookie-modes" role="group" aria-label="Automatiskt val för kakbanners">
+                <fluent-button data-mode="reject" appearance="subtle" size="small" type="button" aria-pressed="false" disabled><span>Neka valfria</span></fluent-button>
+                <fluent-button data-mode="necessary" appearance="subtle" size="small" type="button" aria-pressed="false" disabled><span>Endast nödvändiga</span></fluent-button>
+                <fluent-button data-mode="accept" appearance="subtle" size="small" type="button" aria-pressed="false" disabled><span>Godkänn alla</span></fluent-button>
+              </div>
+            </div>
+          </div>
+        </fluent-accordion-item>
+        <fluent-accordion-item id="general-settings" headinglevel="2">
+          <span slot="heading">Inställningar</span>
+          <div class="accordion-content" inert>
+            <div class="accordion-body">
+              <section class="settings-group" aria-labelledby="highlight-settings-heading">
+                <h3 id="highlight-settings-heading">Markeringar</h3>
+                <div class="settings-preferences">
+                  <div class="setting toggle">
+                    <label for="show-selection-pen">Visa pennan vid vald text</label>
+                    <fluent-switch id="show-selection-pen" disabled></fluent-switch>
+                  </div>
+                  <div class="setting toggle">
+                    <span id="default-highlight-label">Förvald markeringsfärg</span>
+                    <details class="settings-color" id="default-highlight-picker">
+                      <summary aria-label="Förvald markeringsfärg" title="Förvald markeringsfärg"></summary>
+                      <fieldset class="settings-color-options" id="default-highlight-color" aria-labelledby="default-highlight-label" disabled>
+                        <button class="settings-swatch" type="button" data-color="yellow" style="--swatch: #ffe36b" aria-label="Gul" title="Gul" aria-pressed="false"></button>
+                        <button class="settings-swatch" type="button" data-color="green" style="--swatch: #9de3b4" aria-label="Grön" title="Grön" aria-pressed="false"></button>
+                        <button class="settings-swatch" type="button" data-color="blue" style="--swatch: #a7d9ff" aria-label="Blå" title="Blå" aria-pressed="false"></button>
+                        <button class="settings-swatch" type="button" data-color="pink" style="--swatch: #ffb7d7" aria-label="Rosa" title="Rosa" aria-pressed="false"></button>
+                        <button class="settings-swatch" type="button" data-color="purple" style="--swatch: #d8c2ff" aria-label="Lila" title="Lila" aria-pressed="false"></button>
+                      </fieldset>
+                    </details>
+                  </div>
+                </div>
+              </section>
+              <section class="settings-group" aria-labelledby="interface-settings-heading">
+                <h3 id="interface-settings-heading">Gränssnitt</h3>
+                <div class="settings-preferences">
+                  <div class="setting toggle">
+                    <label for="interface-language">Språk</label>
+                    <select id="interface-language" disabled>
+                      <option value="auto">Automatiskt</option>
+                      <option value="en" lang="en">English</option>
+                      <option value="sv" lang="sv">Svenska</option>
+                    </select>
+                  </div>
+                  <div class="setting toggle">
+                    <label for="remember-open-sections">Kom ihåg öppna sektioner</label>
+                    <fluent-switch id="remember-open-sections" disabled></fluent-switch>
+                  </div>
+                  <div class="setting toggle">
+                    <label for="toolbar-icon-mode">Verktygsfältsikon</label>
+                    <select id="toolbar-icon-mode" disabled>
+                      <option value="auto">Automatiskt</option>
+                      <option value="light">För ljust tema</option>
+                      <option value="dark">För mörkt tema</option>
+                    </select>
+                  </div>
+                  <div class="setting toggle">
+                    <label for="show-clear-cache">Visa cacheknappen</label>
+                    <fluent-switch id="show-clear-cache" disabled></fluent-switch>
+                  </div>
+                  <div class="setting toggle">
+                    <label for="show-clear-storage">Visa lagringsknappen</label>
+                    <fluent-switch id="show-clear-storage" disabled></fluent-switch>
+                  </div>
+                </div>
+              </section>
+              <section class="settings-group backup-actions" aria-labelledby="backup-settings-heading">
+                <h3 id="backup-settings-heading">Säkerhetskopia</h3>
+                <div class="backup-buttons">
+                  <fluent-button id="export-settings" appearance="subtle" size="small" type="button">Exportera JSON</fluent-button>
+                  <fluent-button id="import-settings" appearance="subtle" size="small" type="button">Importera JSON</fluent-button>
+                </div>
+                <input id="settings-file" type="file" accept=".json,application/json" hidden>
+                <div id="import-confirmation" hidden>
+                  <p id="import-description">Importen ersätter alla sparade inställningar och webbplatsanpassningar, inklusive CSS och JavaScript.</p>
+                  <div class="confirmation-actions">
+                    <fluent-button id="cancel-import" appearance="subtle" size="small" type="button">Avbryt</fluent-button>
+                    <fluent-button id="confirm-import" appearance="primary" size="small" type="button" aria-describedby="import-description">Ersätt inställningar</fluent-button>
+                  </div>
+                </div>
+              </section>
+              <section class="settings-group" aria-labelledby="reset-settings-heading">
+                <h3 id="reset-settings-heading">Återställning</h3>
+                <div class="actions reset-actions">
+                  <fluent-button id="reset" appearance="subtle" type="button" aria-expanded="false" aria-controls="reset-confirmation" disabled><svg slot="start" class="icon" aria-hidden="true"><use href="#reset-icon"/></svg>Återställ webbplatsen</fluent-button>
+                  <div id="reset-confirmation" hidden>
+                    <p id="reset-description"></p>
+                    <div class="confirmation-actions">
+                      <fluent-button id="cancel-reset" appearance="outline" type="button">Avbryt</fluent-button>
+                      <fluent-button id="confirm-reset" appearance="primary" type="button" aria-describedby="reset-description">Återställ</fluent-button>
+                    </div>
+                  </div>
+
+                  <fluent-button id="reset-all" appearance="subtle" type="button" aria-expanded="false" aria-controls="reset-all-confirmation">
+                    <svg slot="start" class="icon" aria-hidden="true"><use href="#reset-icon"/></svg>Återställ hela tillägget
+                  </fluent-button>
+                  <div id="reset-all-confirmation" hidden>
+                    <p id="reset-all-description">Alla inställningar, markeringar, kommentarer, döljregler, färger och egen kod tas bort för alla webbplatser.</p>
+                    <div class="confirmation-actions">
+                      <fluent-button id="cancel-reset-all" appearance="subtle" type="button">Avbryt</fluent-button>
+                      <fluent-button id="confirm-reset-all" appearance="outline" type="button" aria-describedby="reset-all-description">Återställ allt</fluent-button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </fluent-accordion-item>
+      </fluent-accordion>
+    </div>
+    <section id="rules-view" aria-label="Detaljvy" hidden>
+      <div class="rules-nav">
+        <fluent-button id="back-to-tools" appearance="subtle" type="button" aria-label="Tillbaka till översikten"><svg slot="start" class="icon" aria-hidden="true"><use href="#back-icon"/></svg>Tillbaka</fluent-button>
+        <fluent-button id="show-site-highlights" appearance="subtle" size="small" type="button" hidden>Visa hela webbplatsen</fluent-button>
+      </div>
+      <iframe id="rules-frame" title="Regler för webbplatsen" hidden></iframe>
+      <section id="custom-css-view" class="customization-view" aria-labelledby="custom-css-heading" hidden>
+        <div class="code-toolbar">
+          <h2 id="custom-css-heading">Anpassa CSS</h2>
+          <div class="code-actions">
+            <fluent-button id="save-custom-css" appearance="outline" size="small" type="button" aria-label="Spara CSS" disabled>Spara</fluent-button>
+            <fluent-button id="clear-custom-css" appearance="subtle" size="small" type="button" aria-label="Rensa CSS-fältet" disabled>Rensa</fluent-button>
+          </div>
+        </div>
+        <p class="customization-host"></p>
+        <textarea id="custom-css" spellcheck="false" autocapitalize="off" aria-labelledby="custom-css-heading" disabled></textarea>
+        <div class="monaco-host" hidden></div>
+      </section>
+      <section id="custom-js-view" class="customization-view" aria-labelledby="custom-js-heading" hidden>
+        <div class="code-toolbar">
+          <h2 id="custom-js-heading">Anpassa JavaScript</h2>
+          <div class="code-actions">
+            <fluent-button id="save-custom-js" appearance="outline" size="small" type="button" aria-label="Spara JavaScript" disabled>Spara</fluent-button>
+            <fluent-button id="clear-custom-js" appearance="subtle" size="small" type="button" aria-label="Rensa JavaScript-fältet" disabled>Rensa</fluent-button>
+          </div>
+        </div>
+        <p class="customization-host"></p>
+        <p id="custom-js-help" class="custom-js-help">JavaScript körs när sidan laddas om.</p>
+        <textarea id="custom-js" spellcheck="false" autocapitalize="off" aria-labelledby="custom-js-heading" aria-describedby="custom-js-help" disabled></textarea>
+        <div class="monaco-host" hidden></div>
+      </section>
+      <section id="global-css-view" class="customization-view" aria-labelledby="global-css-heading" hidden>
+        <div class="code-toolbar">
+          <h2 id="global-css-heading">Global CSS</h2>
+          <div class="code-actions">
+            <fluent-button id="save-global-css" appearance="outline" size="small" type="button" aria-label="Spara CSS" disabled>Spara</fluent-button>
+            <fluent-button id="clear-global-css" appearance="subtle" size="small" type="button" aria-label="Rensa CSS-fältet" disabled>Rensa</fluent-button>
+          </div>
+        </div>
+        <p class="customization-host">Alla webbplatser</p>
+        <textarea id="global-css" spellcheck="false" autocapitalize="off" aria-labelledby="global-css-heading" disabled></textarea>
+        <div class="monaco-host" hidden></div>
+      </section>
+      <section id="global-js-view" class="customization-view" aria-labelledby="global-js-heading" hidden>
+        <div class="code-toolbar">
+          <h2 id="global-js-heading">Global JavaScript</h2>
+          <div class="code-actions">
+            <fluent-button id="save-global-js" appearance="outline" size="small" type="button" aria-label="Spara JavaScript" disabled>Spara</fluent-button>
+            <fluent-button id="clear-global-js" appearance="subtle" size="small" type="button" aria-label="Rensa JavaScript-fältet" disabled>Rensa</fluent-button>
+          </div>
+        </div>
+        <p class="customization-host">Alla webbplatser</p>
+        <p id="global-js-help" class="custom-js-help">JavaScript körs när sidan laddas om.</p>
+        <textarea id="global-js" spellcheck="false" autocapitalize="off" aria-labelledby="global-js-heading" aria-describedby="global-js-help" disabled></textarea>
+        <div class="monaco-host" hidden></div>
+      </section>
+      <section id="image-gallery" aria-labelledby="image-gallery-heading" hidden>
+        <div class="image-gallery-toolbar">
+          <h2 id="image-gallery-heading">Sidans bilder</h2>
+          <fluent-button id="refresh-image-gallery" appearance="outline" size="small" type="button">Uppdatera</fluent-button>
+        </div>
+        <div id="image-filters" role="group" aria-label="Filtrera bilder efter format" hidden>
+          <button type="button" data-format="" aria-pressed="true">Alla</button>
+        </div>
+        <p id="image-gallery-status" role="status"></p>
+        <ul id="image-gallery-list"></ul>
+      </section>
+      <section id="color-history-view" aria-labelledby="color-history-heading" hidden>
+        <div class="color-history-toolbar">
+          <h2 id="color-history-heading">Färghistorik</h2>
+          <fluent-button id="pick-color" appearance="outline" type="button" aria-pressed="false" disabled>
+            <svg slot="start" class="icon" aria-hidden="true"><use href="#eyedropper-icon"/></svg>
+            <span>Plocka färg</span>
+          </fluent-button>
+        </div>
+        <h3 id="recent-color-heading">Senaste 10</h3>
+        <p id="color-history-status" role="status"></p>
+        <ul id="color-history-list" class="color-list" aria-labelledby="recent-color-heading"></ul>
+        <section id="pinned-color-section" aria-labelledby="pinned-color-heading">
+          <h3 id="pinned-color-heading">Fästa färger</h3>
+          <p id="pinned-color-status">Inga fästa färger ännu.</p>
+          <ul id="pinned-color-list" class="color-list" aria-labelledby="pinned-color-heading"></ul>
+        </section>
+      </section>
+      <section id="metadata-detail" aria-labelledby="detail-heading" hidden>
+        <h2 id="detail-heading"></h2>
+        <p id="cookie-scope" hidden>Listan visar sparade kakor som matchar sidans adress.</p>
+        <p id="detail-status" role="status"></p>
+        <ul id="detail-list"></ul>
+        <div id="connection-info" hidden>
+          <details id="connection-http-details" hidden>
+            <summary></summary>
+            <ul></ul>
+          </details>
+          <p>Resursloggen kan utelämna anrop som Edge blockerade eller uppgraderade till HTTPS.</p>
+          <p id="connection-certificates" hidden>Öppna Säkerhet i Edges utvecklarverktyg (Ctrl+Skift+I) för att granska certifikatet.</p>
+        </div>
+      </section>
+    </section>
+  </main>
+  <p id="feedback-banner" role="status"></p>
+</body>
+</html>

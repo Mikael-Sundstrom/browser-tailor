@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="sv" data-localizing>
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hantera regler – Browser Tailor</title>
+  <style>
+    html[data-localizing] body { visibility: hidden; }
+    :root {
+      color-scheme: light dark;
+      --surface: var(--colorNeutralBackground1, light-dark(#fff, #292929));
+      --page: var(--colorNeutralBackground2, var(--surface));
+      --ink: var(--colorNeutralForeground1, CanvasText);
+      --muted: var(--colorNeutralForeground2, CanvasText);
+      --border: var(--colorNeutralStroke2, GrayText);
+      --accent: var(--colorBrandForegroundLink, LinkText);
+      font: 15px/1.5 var(--fontFamilyBase, "Segoe UI"), sans-serif;
+      background: var(--page);
+      color: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 52rem; margin-inline: auto; padding: clamp(1rem, 4vw, 3rem); }
+    header { margin-bottom: 1.75rem; }
+    h1 { margin: 0 0 .25rem; font-size: clamp(1.5rem, 4vw, 2.1rem); line-height: 1.2; }
+    h2 { margin: 0; font-size: 1.1rem; }
+    h3 { margin: .7rem 0 .4rem; font-size: .9rem; font-weight: 600; }
+    p { margin: 0; }
+    #site-origin, .empty, code { color: var(--muted); overflow-wrap: anywhere; }
+    #status { font-size: .9rem; margin-top: .45rem; }
+    #status:empty { display: none; }
+    .panel { padding: clamp(.8rem, 3vw, 1.25rem); margin-bottom: 1rem;
+      border: 1px solid var(--border); border-radius: var(--borderRadiusLarge, 8px); background: var(--surface); }
+    .panel ul { padding: 0; margin: .6rem 0 0; list-style: none; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+      padding-block: .65rem; border-top: 1px solid var(--border); }
+    .row-text { min-width: 0; overflow-wrap: anywhere; }
+    #highlight-panel {
+      border: 0; padding: 0; background: transparent;
+    }
+    #highlights ul {
+      display: grid; gap: 6px; margin: 0;
+    }
+    #highlights h3 { margin-block: 12px 6px; }
+    .highlight-row {
+      --mark-color: #ffe36b;
+      gap: 4px; padding: 3px 6px 3px 3px;
+      border: 1px solid var(--border);
+      border-inline-start: 3px solid var(--mark-color);
+      border-radius: var(--borderRadiusMedium, 4px);
+    }
+    .highlight-row[data-color="green"] { --mark-color: #9de3b4; }
+    .highlight-row[data-color="blue"] { --mark-color: #a7d9ff; }
+    .highlight-row[data-color="pink"] { --mark-color: #ffb7d7; }
+    .highlight-row[data-color="purple"] { --mark-color: #d8c2ff; }
+    .highlight-row .row-text { flex: 1; }
+    .highlight-quote {
+      display: block; padding: 6px 8px; font-weight: var(--fontWeightSemibold, 600);
+    }
+    .highlight-row .row-text .comment { margin: 0; padding: 0 8px 6px; }
+    .highlight-jump {
+      width: 100%; border: 0; background: transparent; font-family: inherit; font-size: inherit;
+      border-radius: var(--borderRadiusMedium, 4px);
+      color: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer;
+    }
+    .highlight-jump:hover { background: var(--colorSubtleBackgroundHover, ButtonFace); }
+    .highlight-jump:focus-visible { outline: 2px solid var(--colorStrokeFocus2, Highlight); outline-offset: 2px; }
+    .row-text code { display: block; font-size: .8rem; margin-top: .15rem; }
+    .row-text .comment { margin-top: .3rem; color: var(--muted); font-size: .9rem; white-space: pre-wrap; }
+    .comment .note-line { min-height: 1lh; }
+    .empty { margin-top: .5rem; }
+    a { color: var(--accent); overflow-wrap: anywhere; }
+    .row fluent-button { flex: none; }
+    .embedded { --page: var(--surface); }
+    .embedded main { padding: 12px 15px 16px; }
+    .embedded header { margin-bottom: 14px; }
+    .embedded h1 { font-size: 18px; }
+    .embedded #site-origin, .embedded #status { display: none; }
+  </style>
+  <script src="fluent-ui.js" defer></script>
+  <script src="note-markdown.js" defer></script>
+  <script src="i18n.js" defer></script>
+  <script type="module" src="rules.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1 id="rules-title">Hantera regler</h1>
+      <p id="site-origin"></p>
+      <p id="status" role="status">Läser sparade regler…</p>
+    </header>
+    <section id="rules-sections" hidden aria-label="Sparade regler">
+      <section class="panel" id="hidden-panel" aria-labelledby="hidden-heading">
+        <h2 id="hidden-heading">Dolda element</h2>
+        <div id="hidden-rules"></div>
+      </section>
+      <section class="panel" id="highlight-panel" aria-labelledby="highlights-heading">
+        <h2 id="highlights-heading">Markeringar och kommentarer</h2>
+        <div id="highlights"></div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
